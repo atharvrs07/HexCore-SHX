@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HexCore Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="loading-screen">
+  <div class="spinner"></div>
+  <p>Loading…</p>
+</div>
+
+<div id="app">
+  <!-- ── Sidebar ─────────────────────────────────────────── -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <span class="brand-hex">⬡</span>
+      <div>
+        <div class="brand-name">HexCore</div>
+        <div class="brand-sub">Dashboard</div>
+      </div>
+    </div>
+
+    <div class="guild-picker">
+      <label class="field-label">Server</label>
+      <select id="guild-select" onchange="selectGuild(this.value)">
+        <option value="">— select a server —</option>
+      </select>
+    </div>
+
+    <nav class="sidebar-nav" id="sidebar-nav">
+      <a class="nav-item active" data-s="overview"       onclick="nav('overview')">
+        <span class="nav-ic">📊</span> Overview
+      </a>
+      <a class="nav-item" data-s="moderation"   onclick="nav('moderation')">
+        <span class="nav-ic">🔨</span> Moderation
+      </a>
+      <a class="nav-item" data-s="autorole"     onclick="nav('autorole')">
+        <span class="nav-ic">🤖</span> Auto Role
+      </a>
+      <a class="nav-item" data-s="welcome"      onclick="nav('welcome')">
+        <span class="nav-ic">👋</span> Welcome
+      </a>
+      <a class="nav-item" data-s="leveling"     onclick="nav('leveling')">
+        <span class="nav-ic">⭐</span> Leveling
+      </a>
+      <a class="nav-item" data-s="tickets"      onclick="nav('tickets')">
+        <span class="nav-ic">🎫</span> Tickets
+      </a>
+      <a class="nav-item" data-s="reactionroles" onclick="nav('reactionroles')">
+        <span class="nav-ic">🎭</span> Reaction Roles
+      </a>
+      <a class="nav-item" data-s="customcommands" onclick="nav('customcommands')">
+        <span class="nav-ic">⚡</span> Custom Commands
+      </a>
+      <a class="nav-item" data-s="warnings"     onclick="nav('warnings')">
+        <span class="nav-ic">⚠️</span> Warnings
+      </a>
+      <a class="nav-item" data-s="invites"      onclick="nav('invites')">
+        <span class="nav-ic">📨</span> Invites
+      </a>
+      <a class="nav-item" data-s="access" id="nav-access" onclick="nav('access')" style="display:none">
+        <span class="nav-ic">🔑</span> Access
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <img id="user-avatar" src="" alt="">
+      <span id="user-tag"></span>
+      <a href="/auth/logout" class="logout-btn">Logout</a>
+    </div>
+  </aside>
+
+  <!-- ── Main ───────────────────────────────────────────── -->
+  <main class="main">
+    <div id="toast-area"></div>
+
+    <div id="no-guild">
+      <div class="empty-state">
+        <div class="empty-ico">🏠</div>
+        <h2>Select a server</h2>
+        <p>Pick a server from the dropdown to manage its settings.</p>
+      </div>
+    </div>
+
+    <div id="guild-content" style="display:none">
+      <section class="section" id="s-overview"><div class="section-body" id="c-overview"></div></section>
+      <section class="section hidden" id="s-moderation">
+        <div class="section-head"><h1>🔨 Moderation</h1><p>Mod-log channel, muted role, and action logging.</p></div>
+        <div class="section-body" id="c-moderation"></div>
+      </section>
+      <section class="section hidden" id="s-autorole">
+        <div class="section-head"><h1>🤖 Auto Role</h1><p>Automatically assign a role to every new member who joins the server.</p></div>
+        <div class="section-body" id="c-autorole"></div>
+      </section>
+      <section class="section hidden" id="s-welcome">
+        <div class="section-head"><h1>👋 Welcome</h1><p>Send a message to new members the moment they join.</p></div>
+        <div class="section-body" id="c-welcome"></div>
+      </section>
+      <section class="section hidden" id="s-leveling">
+        <div class="section-head"><h1>⭐ Leveling</h1><p>XP settings, level-up announcements, and role rewards.</p></div>
+        <div class="section-body" id="c-leveling"></div>
+      </section>
+      <section class="section hidden" id="s-tickets">
+        <div class="section-head"><h1>🎫 Tickets</h1><p>Ticket category, staff role, and open ticket list.</p></div>
+        <div class="section-body" id="c-tickets"></div>
+      </section>
+      <section class="section hidden" id="s-reactionroles">
+        <div class="section-head"><h1>🎭 Reaction Roles</h1><p>Emoji → role mappings that survive restarts.</p></div>
+        <div class="section-body" id="c-reactionroles"></div>
+      </section>
+      <section class="section hidden" id="s-customcommands">
+        <div class="section-head"><h1>⚡ Custom Commands</h1><p>Simple text-response commands triggered with the bot prefix.</p></div>
+        <div class="section-body" id="c-customcommands"></div>
+      </section>
+      <section class="section hidden" id="s-warnings">
+        <div class="section-head"><h1>⚠️ Warnings</h1><p>Review and manage user warnings.</p></div>
+        <div class="section-body" id="c-warnings"></div>
+      </section>
+      <section class="section hidden" id="s-invites">
+        <div class="section-head"><h1>📨 Invites</h1><p>Track who invited each new member and how many invites everyone has.</p></div>
+        <div class="section-body" id="c-invites"></div>
+      </section>
+      <section class="section hidden" id="s-access">
+        <div class="section-head"><h1>🔑 Dashboard Access</h1><p>Grant other Discord users permission to log in and manage this server's settings.</p></div>
+        <div class="section-body" id="c-access"></div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

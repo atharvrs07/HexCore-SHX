@@ -1,0 +1,43 @@
+{
+  "1493997096951349308": {
+    "modLogChannel": "1505131362628145323",
+    "mutedRole": "1505131363127398472",
+    "levelRoles": {
+      "1": "1498691326537895976",
+      "5": "1498691272528101396",
+      "12": "1498691173336744106",
+      "20": "1498691094811119706",
+      "28": "1505110059846205571",
+      "37": "1505110222400655400",
+      "47": "1505110305485750333",
+      "58": "1505110427967950988",
+      "70": "1505110512831037462",
+      "83": "1505110704540221510",
+      "97": "1505110759552848072",
+      "112": "1505110805874475018",
+      "128": "1505110797217562664",
+      "145": "1505110889223684197",
+      "165": "1505110935591718942",
+      "200": "1505110971885162597"
+    },
+    "levelUpChannel": "1505239617580957816",
+    "xpPerMessage": 25,
+    "xpCooldown": 30,
+    "ticketCategory": null,
+    "staffRole": "1505390867370737874",
+    "autoRole": "1498691326537895976",
+    "ticketCount": 2,
+    "ticketNotifyChannel": "1505482980594946078",
+    "welcomeChannel": "1498694089686777906",
+    "welcomeMessage": "A shadow has entered the system…\n\n{user} has been detected and initialized into the network.\n\n🜲 Member ID: {memberCount}\n⏱ Timestamp: Today {time} {date}\n Status: Active Initiation",
+    "welcomeEmbed": true,
+    "welcomeEmbedColor": "#5865f2",
+    "welcomeEmbedTitle": "Welcome to {server}",
+    "inviteLogChannel": "1505131362628145323",
+    "dashboardUsers": [
+      "786513834759553025",
+      "1505162989769326745"
+    ],
+    "jailRole": "1505593697147031725"
+  }
+}
