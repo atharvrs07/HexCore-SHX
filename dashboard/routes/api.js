@@ -70,6 +70,8 @@ router.patch('/config', ...auth, (req, res) => {
     'jailRole', 'exileRole', 'staffReviewChannel', 'appealInfo',
     'welcomeChannel', 'welcomeMessage', 'welcomeEmbed', 'welcomeEmbedColor', 'welcomeEmbedTitle',
     'inviteLogChannel',
+    'creditsPerMessage', 'creditsPerVoiceMinute',
+    'trollRole', 'xpBoostRole',
   ];
   const config = dm.read('guildConfig.json');
   config[req.guildId] ??= {};
@@ -240,6 +242,171 @@ router.delete('/invites/:userId', ...auth, requireAdmin, (req, res) => {
   if (data[req.guildId]) delete data[req.guildId][req.params.userId];
   dm.write('invites.json', data);
   res.json({ success: true });
+});
+
+// ─── mod history ─────────────────────────────────────────────────────────────
+
+router.get('/history/:userId', ...auth, (req, res) => {
+  const history = dm.read('userHistory.json')[req.guildId]?.[req.params.userId] ?? [];
+  res.json(history);
+});
+
+router.delete('/history/:userId', ...auth, requireAdmin, (req, res) => {
+  const data = dm.read('userHistory.json');
+  if (data[req.guildId]) delete data[req.guildId][req.params.userId];
+  dm.write('userHistory.json', data);
+  res.json({ success: true });
+});
+
+// ─── loyalty ──────────────────────────────────────────────────────────────────
+
+router.get('/loyalty', ...auth, (req, res) => {
+  res.json(dm.read('loyalty.json')[req.guildId] ?? {});
+});
+
+router.patch('/loyalty/:userId', ...auth, (req, res) => {
+  const { trusted, notes } = req.body;
+  const data = dm.read('loyalty.json');
+  data[req.guildId] ??= {};
+  data[req.guildId][req.params.userId] ??= { trusted: false, vouches: [], addedAt: Date.now() };
+  if (trusted !== undefined) data[req.guildId][req.params.userId].trusted = !!trusted;
+  if (notes   !== undefined) data[req.guildId][req.params.userId].notes   = notes;
+  dm.write('loyalty.json', data);
+  res.json({ success: true });
+});
+
+router.get('/rejoinlog', ...auth, (req, res) => {
+  res.json(dm.read('rejoinTracker.json')[req.guildId] ?? {});
+});
+
+// ─── secret ops ───────────────────────────────────────────────────────────────
+
+router.get('/secretops', ...auth, (req, res) => {
+  const data = dm.read('secretOps.json')[req.guildId] ?? { ops: [] };
+  res.json(data.ops ?? []);
+});
+
+router.post('/secretops', ...auth, (req, res) => {
+  const { title, description, reward } = req.body;
+  if (!title) return res.status(400).json({ error: 'title required' });
+  const data = dm.read('secretOps.json');
+  data[req.guildId] ??= { ops: [], nextId: 1 };
+  const opId = data[req.guildId].nextId++;
+  data[req.guildId].ops.push({
+    id: opId, title, description: description || '', reward: parseInt(reward) || 0,
+    status: 'active', createdBy: 'Dashboard', createdById: null,
+    assignedTo: [], createdAt: Date.now(), completedAt: null,
+  });
+  dm.write('secretOps.json', data);
+  res.json({ success: true, id: opId });
+});
+
+router.patch('/secretops/:opId', ...auth, (req, res) => {
+  const { status } = req.body;
+  const data = dm.read('secretOps.json');
+  const ops  = data[req.guildId]?.ops;
+  if (!ops) return res.status(404).json({ error: 'No ops data' });
+  const op = ops.find(o => o.id === parseInt(req.params.opId));
+  if (!op) return res.status(404).json({ error: 'Op not found' });
+  if (status) op.status = status;
+  if (status === 'completed') op.completedAt = Date.now();
+  dm.write('secretOps.json', data);
+  res.json({ success: true });
+});
+
+router.delete('/secretops/:opId', ...auth, (req, res) => {
+  const data = dm.read('secretOps.json');
+  if (data[req.guildId]?.ops)
+    data[req.guildId].ops = data[req.guildId].ops.filter(o => o.id !== parseInt(req.params.opId));
+  dm.write('secretOps.json', data);
+  res.json({ success: true });
+});
+
+// ─── hex credits / economy ────────────────────────────────────────────────────
+
+router.get('/hexcredits', ...auth, (req, res) => {
+  res.json(dm.read('hexCredits.json')[req.guildId] ?? {});
+});
+
+router.patch('/hexcredits/:userId', ...auth, requireAdmin, (req, res) => {
+  const amount = parseInt(req.body.amount);
+  if (!Number.isFinite(amount)) return res.status(400).json({ error: 'Invalid amount' });
+  const data = dm.read('hexCredits.json');
+  data[req.guildId] ??= {};
+  data[req.guildId][req.params.userId] = Math.max(0, (data[req.guildId][req.params.userId] ?? 0) + amount);
+  dm.write('hexCredits.json', data);
+  res.json({ success: true, balance: data[req.guildId][req.params.userId] });
+});
+
+router.delete('/hexcredits/:userId', ...auth, requireAdmin, (req, res) => {
+  const data = dm.read('hexCredits.json');
+  if (data[req.guildId]) delete data[req.guildId][req.params.userId];
+  dm.write('hexCredits.json', data);
+  res.json({ success: true });
+});
+
+// ─── hex shop ─────────────────────────────────────────────────────────────────
+
+router.get('/hexshop', ...auth, (req, res) => {
+  const data = dm.read('hexShop.json')[req.guildId] ?? { items: [] };
+  res.json(data.items ?? []);
+});
+
+router.post('/hexshop', ...auth, requireAdmin, (req, res) => {
+  const { name, description, price, roleId, emoji, duration, id: requestedId } = req.body;
+  if (!name || price === undefined) return res.status(400).json({ error: 'name and price required' });
+  const data = dm.read('hexShop.json');
+  data[req.guildId] ??= { items: [], nextId: 1 };
+  data[req.guildId].items ??= [];
+
+  let newId;
+  if (requestedId) {
+    const rid = parseInt(requestedId);
+    if (data[req.guildId].items.some(i => i.id === rid))
+      return res.status(400).json({ error: `Item ID #${rid} is already taken.` });
+    newId = rid;
+    if (rid >= data[req.guildId].nextId) data[req.guildId].nextId = rid + 1;
+  } else {
+    newId = data[req.guildId].nextId++;
+  }
+
+  data[req.guildId].items.push({
+    id: newId, name, description: description || '', price: parseInt(price) || 0,
+    roleId: roleId || null, emoji: emoji || null, duration: duration ? parseInt(duration) : null, stock: -1,
+  });
+  dm.write('hexShop.json', data);
+  res.json({ success: true, id: newId });
+});
+
+router.patch('/hexshop/:itemId', ...auth, requireAdmin, (req, res) => {
+  const data = dm.read('hexShop.json');
+  const item = (data[req.guildId]?.items ?? []).find(i => i.id === parseInt(req.params.itemId));
+  if (!item) return res.status(404).json({ error: 'Item not found.' });
+  const { name, description, price, emoji, duration } = req.body;
+  if (name       !== undefined) item.name        = name;
+  if (description!== undefined) item.description = description;
+  if (price      !== undefined) item.price       = parseInt(price) || 0;
+  if (emoji      !== undefined) item.emoji       = emoji || null;
+  if (duration   !== undefined) item.duration    = duration ? parseInt(duration) : null;
+  dm.write('hexShop.json', data);
+  res.json({ success: true });
+});
+
+router.delete('/hexshop/:itemId', ...auth, requireAdmin, (req, res) => {
+  const data = dm.read('hexShop.json');
+  if (data[req.guildId]?.items)
+    data[req.guildId].items = data[req.guildId].items.filter(i => i.id !== parseInt(req.params.itemId));
+  dm.write('hexShop.json', data);
+  res.json({ success: true });
+});
+
+// ─── voice time ───────────────────────────────────────────────────────────────
+
+router.get('/voicetime', ...auth, (req, res) => {
+  const raw = dm.read('voiceTime.json')[req.guildId] ?? {};
+  // Filter out session keys
+  const clean = Object.fromEntries(Object.entries(raw).filter(([k]) => /^\d{17,20}$/.test(k)));
+  res.json(clean);
 });
 
 // ─── dashboard access ─────────────────────────────────────────────────────────

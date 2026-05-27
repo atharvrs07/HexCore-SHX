@@ -1,0 +1,27 @@
+{
+  "1493997096951349308": {
+    "1505162989769326745": [
+      {
+        "action": "VoidKick (Kick)",
+        "reason": "stoopid idiot",
+        "moderator": "atharvrajsharma",
+        "moderatorId": "989802182427676724",
+        "timestamp": 1779542292074
+      },
+      {
+        "action": "VoidKick (Kick)",
+        "reason": "too annoying person",
+        "moderator": "atharvrajsharma",
+        "moderatorId": "989802182427676724",
+        "timestamp": 1779549221541
+      },
+      {
+        "action": "VoidKick (Kick)",
+        "reason": "No reason provided",
+        "moderator": "atharvrajsharma",
+        "moderatorId": "989802182427676724",
+        "timestamp": 1779612812497
+      }
+    ]
+  }
+}

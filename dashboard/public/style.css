@@ -625,10 +625,11 @@ tbody td {
   font-size: .7rem; font-weight: 700; letter-spacing: .03em; white-space: nowrap;
 }
 
-.badge-blue   { background: rgba(139,92,246,0.14); color: #a78bfa; border: 1px solid rgba(139,92,246,0.24); }
-.badge-green  { background: rgba(16,185,129,0.14);  color: #34d399; border: 1px solid rgba(16,185,129,0.24); }
-.badge-yellow { background: rgba(245,158,11,0.14);  color: #fbbf24; border: 1px solid rgba(245,158,11,0.24); }
-.badge-gray   { background: rgba(255,255,255,0.07); color: var(--text-2); border: 1px solid var(--border); }
+.badge-blue       { background: rgba(139,92,246,0.14); color: #a78bfa; border: 1px solid rgba(139,92,246,0.24); }
+.badge-green      { background: rgba(16,185,129,0.14);  color: #34d399; border: 1px solid rgba(16,185,129,0.24); }
+.badge-yellow     { background: rgba(245,158,11,0.14);  color: #fbbf24; border: 1px solid rgba(245,158,11,0.24); }
+.badge-gray       { background: rgba(255,255,255,0.07); color: var(--text-2); border: 1px solid var(--border); }
+.badge-red-strong { background: rgba(244,63,94,0.18);   color: #fb7185; border: 1px solid rgba(244,63,94,0.30); }
 
 /* ── Warnings ───────────────────────────────────────────────────────────────── */
 .warn-list { display: flex; flex-direction: column; gap: 8px; }
@@ -660,6 +661,41 @@ code {
   padding: 2px 7px; border-radius: var(--r-xs);
   border: 1px solid rgba(139,92,246,0.2);
 }
+
+/* ── Modal ──────────────────────────────────────────────────────────────────── */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 9999;
+  background: rgba(0,0,0,0.65);
+  backdrop-filter: blur(6px);
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.22s var(--smooth);
+}
+.modal-overlay.open { opacity: 1; pointer-events: all; }
+
+.modal {
+  background: #12111f;
+  border: 1px solid var(--border-2);
+  border-radius: var(--r-lg);
+  padding: 28px 32px;
+  width: 100%; max-width: 520px;
+  box-shadow: 0 32px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(139,92,246,0.12);
+  transform: translateY(18px) scale(0.97);
+  transition: transform 0.28s var(--spring);
+}
+.modal-overlay.open .modal { transform: translateY(0) scale(1); }
+
+.modal-title {
+  font-size: 1.05rem; font-weight: 700; color: var(--text); margin-bottom: 18px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.modal-close {
+  background: none; border: none; color: var(--text-muted); font-size: 1.2rem;
+  cursor: pointer; padding: 2px 6px; border-radius: var(--r-xs);
+  transition: color 0.15s, background 0.15s;
+}
+.modal-close:hover { color: var(--text); background: rgba(255,255,255,0.07); }
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
 
 /* ── XP progress bar override ───────────────────────────────────────────────── */
 .xp-bar-track {

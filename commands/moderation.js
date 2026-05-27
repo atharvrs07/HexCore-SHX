@@ -1,5 +1,6 @@
 const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
 const { logMod } = require('../utils/logger');
+const { logHistory } = require('../utils/historyLogger');
 const dm = require('../utils/dataManager');
 
 const commands = [
@@ -92,6 +93,7 @@ async function handleHexhammer(message, args) {
     type: 'HexHammer (Ban)', target: target.user.tag, targetId: target.id,
     moderator: message.author.tag, reason,
   });
+  logHistory(message.guild.id, target.id, { action: 'HexHammer (Ban)', reason, moderator: message.author.tag, moderatorId: message.author.id });
 }
 
 // ─── !voidkick @user [reason] → kick ─────────────────────────────────────────
@@ -109,6 +111,7 @@ async function handleVoidkick(message, args) {
     type: 'VoidKick (Kick)', target: target.user.tag, targetId: target.id,
     moderator: message.author.tag, reason,
   });
+  logHistory(message.guild.id, target.id, { action: 'VoidKick (Kick)', reason, moderator: message.author.tag, moderatorId: message.author.id });
 }
 
 // ─── !silence @user <duration> [reason] → timeout ────────────────────────────
@@ -130,6 +133,7 @@ async function handleSilence(message, args) {
     type: 'Silence (Timeout)', target: target.user.tag, targetId: target.id,
     moderator: message.author.tag, reason: `${reason} (${fmtDuration(durationMs)})`,
   });
+  logHistory(message.guild.id, target.id, { action: `Silence (Timeout ${fmtDuration(durationMs)})`, reason, moderator: message.author.tag, moderatorId: message.author.id });
 }
 
 // ─── !shadowmute / !hexghost @user [reason] → silent mute ────────────────────
@@ -229,6 +233,7 @@ async function handleHexjail(message, args) {
     type: 'HexJail', target: target.user.tag, targetId: target.id,
     moderator: message.author.tag, reason: `${reason} (${savedRoleIds.length} roles stripped)`,
   });
+  logHistory(message.guild.id, target.id, { action: 'HexJail', reason, moderator: message.author.tag, moderatorId: message.author.id });
 }
 
 // ─── !hexfree @user → restore roles, remove jail role ────────────────────────
@@ -262,6 +267,7 @@ async function handleHexfree(message, args) {
     type: 'HexFree', target: target.user.tag, targetId: target.id,
     moderator: message.author.tag, reason: `Freed — ${validRoles.length} roles restored`,
   });
+  logHistory(message.guild.id, target.id, { action: 'HexFree', reason: `Freed — ${validRoles.length} roles restored`, moderator: message.author.tag, moderatorId: message.author.id });
 }
 
 // ─── !hexstrike @user [reason] → 1/3 strike system ──────────────────────────
@@ -292,6 +298,7 @@ async function handleHexstrike(message, args) {
     type: `HexStrike (${count}/3)`, target: target.user.tag, targetId: target.id,
     moderator: message.author.tag, reason,
   });
+  logHistory(message.guild.id, target.id, { action: `HexStrike (${count}/3)`, reason, moderator: message.author.tag, moderatorId: message.author.id });
 
   // Auto-ban on 3rd strike
   if (count >= 3 && target.bannable) {
@@ -524,6 +531,7 @@ async function handleHexexile(message, args) {
     type: 'HexExile', target: target.user.tag, targetId: target.id,
     moderator: message.author.tag, reason,
   });
+  logHistory(message.guild.id, target.id, { action: 'HexExile', reason, moderator: message.author.tag, moderatorId: message.author.id });
 }
 
 // ─── !hexreturn @user → remove exile role ────────────────────────────────────

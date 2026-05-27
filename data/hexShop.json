@@ -1,0 +1,37 @@
+{
+  "1493997096951349308": {
+    "items": [
+      {
+        "id": 2,
+        "name": "Troller",
+        "description": "It gives the Troller role to the user after purchase, the Troller can troll anyone by muting any person!",
+        "price": 500,
+        "roleId": "1507751049669378198",
+        "emoji": null,
+        "duration": 1,
+        "stock": -1
+      },
+      {
+        "id": 4,
+        "name": "Shadow Training Scroll",
+        "description": "+5000 XP instantly",
+        "price": 2000,
+        "roleId": null,
+        "emoji": null,
+        "duration": null,
+        "stock": -1
+      },
+      {
+        "id": 5,
+        "name": "Hex Initiation",
+        "description": "Gives Double XP for 5 minutes and removes cooldown on messages",
+        "price": 500,
+        "roleId": "1507758626834612344",
+        "emoji": null,
+        "duration": 5,
+        "stock": -1
+      }
+    ],
+    "nextId": 6
+  }
+}

@@ -1,1 +1,6 @@
-{}
+{
+  "1493997096951349308": {
+    "hextest": "This is just a test command to check if custom commands work or not",
+    "hexban": "!hexhammer"
+  }
+}

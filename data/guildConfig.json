@@ -35,9 +35,10 @@
     "welcomeEmbedTitle": "Welcome to {server}",
     "inviteLogChannel": "1505131362628145323",
     "dashboardUsers": [
-      "786513834759553025",
-      "1505162989769326745"
+      "786513834759553025"
     ],
-    "jailRole": "1505593697147031725"
+    "jailRole": "1505593697147031725",
+    "trollRole": "1507751049669378198",
+    "xpBoostRole": "1507758626834612344"
   }
 }

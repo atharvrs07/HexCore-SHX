@@ -1,7 +1,7 @@
 const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
 const dm = require('../utils/dataManager');
 
-const commands = ['rank', 'leaderboard', 'setlevelchannel', 'addlevelrole', 'hexxp'];
+const commands = ['rank', 'leaderboard', 'setlevelchannel', 'addlevelrole', 'hexxp', 'setxpboostrole'];
 
 // XP earned per eligible message
 const XP_PER_MESSAGE = 15;
@@ -36,12 +36,19 @@ async function handleMessage(message, client) {
 
   // Read per-guild XP settings (dashboard-configurable), fall back to defaults
   const gc       = dm.read('guildConfig.json')[message.guild.id] ?? {};
-  const xpGain   = gc.xpPerMessage  ?? XP_PER_MESSAGE;
   const cooldown = (gc.xpCooldown   ?? XP_COOLDOWN_MS / 1000) * 1000; // stored as seconds
+
+  // Check if user has the XP boost role — doubles XP and bypasses cooldown
+  const hasBoost = gc.xpBoostRole
+    ? message.member.roles.cache.has(gc.xpBoostRole)
+    : false;
+
+  const baseXp = gc.xpPerMessage ?? XP_PER_MESSAGE;
+  const xpGain = hasBoost ? baseXp * 2 : baseXp;
 
   const key = `${message.guild.id}-${message.author.id}`;
   const now = Date.now();
-  if (xpCooldowns.has(key) && now - xpCooldowns.get(key) < cooldown) return;
+  if (!hasBoost && xpCooldowns.has(key) && now - xpCooldowns.get(key) < cooldown) return;
   xpCooldowns.set(key, now);
 
   const levels = dm.read('levels.json');
@@ -226,6 +233,26 @@ async function handleAddLevelRole(message, args) {
   message.reply(`✅ **${role.name}** will be granted at Level **${level}**.`);
 }
 
+// ─── !setxpboostrole ─────────────────────────────────────────────────────────
+
+async function handleSetXpBoostRole(message, args) {
+  if (!message.member.permissions.has(PermissionFlagsBits.Administrator))
+    return message.reply('❌ Only administrators can set the XP boost role.');
+
+  const role = message.mentions.roles.first() ?? message.guild.roles.cache.get(args[0]);
+  if (!role) return message.reply('❌ Please mention a valid role. Usage: `!setxpboostrole @role`');
+
+  const config = dm.read('guildConfig.json');
+  config[message.guild.id] ??= {};
+  config[message.guild.id].xpBoostRole = role.id;
+  dm.write('guildConfig.json', config);
+
+  return message.reply(
+    `✅ XP boost role set to **${role.name}**.\n` +
+    `Members with this role will earn **double XP** and have **no cooldown** between messages.`
+  );
+}
+
 // ─── dispatcher ──────────────────────────────────────────────────────────────
 
 async function execute(command, message, args, client) {
@@ -236,6 +263,7 @@ async function execute(command, message, args, client) {
       case 'setlevelchannel':return handleSetLevelChannel(message, args);
       case 'addlevelrole':   return handleAddLevelRole(message, args);
       case 'hexxp':          return handleHexXP(message, args, client);
+      case 'setxpboostrole': return handleSetXpBoostRole(message, args);
     }
   } catch (err) {
     console.error(`[Leveling] ${command}:`, err);

@@ -107,6 +107,10 @@ function renderSection(s) {
     customcommands:renderCustomCommands,
     warnings:      renderWarnings,
     invites:       renderInvites,
+    history:       renderHistory,
+    loyalty:       renderLoyalty,
+    secretops:     renderSecretOps,
+    economy:       renderEconomy,
     access:        renderAccess,
   };
   map[s]?.();
@@ -1099,6 +1103,588 @@ window.removeDashboardUser = async function(id) {
     await api(`/dashboardusers/${id}`, 'DELETE');
     toast('Access revoked.', 'success');
     renderAccess();
+  } catch (err) { toast(err.message, 'error'); }
+};
+
+/* ── Mod History ───────────────────────────────────────────────────────────── */
+async function renderHistory() {
+  const el = document.getElementById('c-history');
+  el.innerHTML = `
+    <div class="card">
+      <div class="card-title">Look Up User History</div>
+      <div class="card-desc">Enter a Discord User ID to view their full moderation history for this server.</div>
+      <div class="form-row mt8" style="align-items:flex-end">
+        <div class="field" style="flex:1">
+          <label class="field-label">Discord User ID</label>
+          <input type="text" id="hist-uid" placeholder="123456789012345678">
+        </div>
+        <button class="btn btn-primary" onclick="loadHistory()">View History</button>
+      </div>
+    </div>
+    <div id="hist-result"></div>`;
+}
+
+window.loadHistory = async function() {
+  const uid = document.getElementById('hist-uid').value.trim();
+  if (!uid || !/^\d{17,20}$/.test(uid)) return toast('Enter a valid Discord User ID.', 'error');
+  const el = document.getElementById('hist-result');
+  el.innerHTML = loading();
+  try {
+    const [history, u] = await Promise.all([
+      api(`/history/${uid}`),
+      fetchUser(uid),
+    ]);
+
+    if (!history.length) {
+      el.innerHTML = `<div class="card"><p class="no-data">✅ No moderation actions on record for <strong>${u.username ?? uid}</strong>.</p></div>`;
+      return;
+    }
+
+    const rows = history.slice().reverse().map((e, i) => {
+      const ts  = new Date(e.timestamp).toLocaleString();
+      const idx = history.length - 1 - i;
+      return `<tr>
+        <td><span class="badge badge-gray">#${idx + 1}</span></td>
+        <td><span class="badge badge-${actionBadgeColor(e.action)}">${e.action}</span></td>
+        <td style="max-width:280px;word-break:break-word">${e.reason}</td>
+        <td>${e.moderator}</td>
+        <td class="text-muted" style="font-size:.78rem">${ts}</td>
+      </tr>`;
+    });
+
+    const av = u.avatar
+      ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png`
+      : `https://cdn.discordapp.com/embed/avatars/0.png`;
+
+    el.innerHTML = `
+      <div class="card">
+        <div class="flex-between">
+          <div style="display:flex;align-items:center;gap:12px">
+            <img src="${av}" style="width:44px;height:44px;border-radius:50%">
+            <div>
+              <div class="card-title" style="margin:0">${u.username ?? uid}</div>
+              <div class="card-desc" style="margin:0">ID: ${uid} · ${history.length} action(s) on record</div>
+            </div>
+          </div>
+          ${S.isAdmin ? `<button class="btn btn-danger btn-sm" onclick="clearHistory('${uid}')">Clear All</button>` : ''}
+        </div>
+        <div class="table-wrap mt12">
+          <table>
+            <thead><tr><th>#</th><th>Action</th><th>Reason</th><th>By</th><th>Date</th></tr></thead>
+            <tbody>${rows.join('')}</tbody>
+          </table>
+        </div>
+      </div>`;
+  } catch (err) {
+    el.innerHTML = `<p class="no-data">Failed: ${err.message}</p>`;
+  }
+};
+
+function actionBadgeColor(action) {
+  if (/ban|hammer/i.test(action))  return 'red-strong';
+  if (/jail|exile/i.test(action))  return 'yellow';
+  if (/kick|strike/i.test(action)) return 'yellow';
+  if (/free|return/i.test(action)) return 'green';
+  return 'blue';
+}
+
+window.clearHistory = async function(uid) {
+  if (!confirm('Permanently delete all history for this user?')) return;
+  try {
+    await api(`/history/${uid}`, 'DELETE');
+    toast('History cleared.', 'success');
+    document.getElementById('hist-result').innerHTML = '';
+  } catch (err) { toast(err.message, 'error'); }
+};
+
+/* ── Loyalty ───────────────────────────────────────────────────────────────── */
+async function renderLoyalty() {
+  const el = document.getElementById('c-loyalty');
+  el.innerHTML = loading();
+  try {
+    const [loyaltyData, rejoinData] = await Promise.all([
+      api('/loyalty'),
+      api('/rejoinlog'),
+    ]);
+
+    const entries = Object.entries(loyaltyData);
+    const profileCards = await Promise.all(entries.map(async ([uid, p]) => {
+      const u  = await fetchUser(uid);
+      const av = u.avatar
+        ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png`
+        : `https://cdn.discordapp.com/embed/avatars/0.png`;
+      const rejoin  = rejoinData[uid] ?? { count: 0 };
+      const trusted = p.trusted;
+      return `
+        <div class="card" style="border-color:${trusted ? '#3ba55c44' : 'var(--border)'}">
+          <div class="flex-between">
+            <div style="display:flex;align-items:center;gap:12px">
+              <img src="${av}" style="width:40px;height:40px;border-radius:50%">
+              <div>
+                <div class="card-title" style="margin:0">${u.username ?? uid}
+                  ${trusted ? `<span class="badge badge-green">✅ Trusted</span>` : ''}
+                </div>
+                <div class="card-desc" style="margin:0">${p.vouches?.length ?? 0} vouch(es) · ${rejoin.count} rejoin(s)</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px">
+              ${trusted
+                ? `<button class="btn btn-danger btn-sm" onclick="setTrust('${uid}',false)">Untrust</button>`
+                : `<button class="btn btn-success btn-sm" onclick="setTrust('${uid}',true)">Mark Trusted</button>`
+              }
+            </div>
+          </div>
+          ${p.notes ? `<div class="card-desc mt8">📝 ${p.notes}</div>` : ''}
+        </div>`;
+    }));
+
+    // Rejoin alerts — show members with 3+ rejoins
+    const rejoinAlerts = Object.entries(rejoinData)
+      .filter(([, r]) => r.count >= 3)
+      .sort(([, a], [, b]) => b.count - a.count);
+
+    const alertRows = await Promise.all(rejoinAlerts.map(async ([uid, r]) => {
+      const u = await fetchUser(uid);
+      return `<tr>
+        <td>${u.username ?? uid}</td>
+        <td><span class="badge badge-yellow">${r.count} rejoins</span></td>
+        <td class="text-muted" style="font-size:.78rem">${r.lastLeft ? new Date(r.lastLeft).toLocaleDateString() : '—'}</td>
+      </tr>`;
+    }));
+
+    el.innerHTML = `
+      <div class="card">
+        <div class="card-title">⚠️ Rejoin Alerts</div>
+        <div class="card-desc">Members who have left and rejoined 3+ times. May indicate problematic behaviour.</div>
+        <div class="table-wrap mt8">
+          <table>
+            <thead><tr><th>User</th><th>Rejoins</th><th>Last Left</th></tr></thead>
+            <tbody>${alertRows.join('') || '<tr><td colspan="3" class="no-data">No repeat rejoins detected.</td></tr>'}</tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Loyalty Profiles (${entries.length})</div>
+        <div class="card-desc">Members who have been marked trusted, vouched for, or have loyalty data.</div>
+        <div id="loyalty-cards" class="mt8">
+          ${profileCards.length ? profileCards.join('') : '<p class="no-data">No loyalty data yet. Use <code>!hextrust</code> or <code>!hexreinforce</code> in Discord.</p>'}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Commands Reference</div>
+        <div class="card-desc">Use these commands in Discord to manage member loyalty.</div>
+        <div class="table-wrap mt8">
+          <table>
+            <thead><tr><th>Command</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td><code>!hextrust @user [note]</code></td><td>Mark a member as trusted</td></tr>
+              <tr><td><code>!hexuntrust @user</code></td><td>Remove trusted status</td></tr>
+              <tr><td><code>!hexloyal @user</code></td><td>View loyalty profile</td></tr>
+              <tr><td><code>!hexreinforce @user [note]</code></td><td>Vouch for a member</td></tr>
+              <tr><td><code>!hexloyalboard</code></td><td>Loyalty leaderboard</td></tr>
+              <tr><td><code>!hexrejoinlog @user</code></td><td>View rejoin history</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+  } catch (err) {
+    el.innerHTML = `<p class="no-data">Failed: ${err.message}</p>`;
+  }
+}
+
+window.setTrust = async function(uid, trusted) {
+  try {
+    await api(`/loyalty/${uid}`, 'PATCH', { trusted });
+    toast(trusted ? 'Marked as trusted.' : 'Trust removed.', 'success');
+    renderLoyalty();
+  } catch (err) { toast(err.message, 'error'); }
+};
+
+/* ── Secret Ops ────────────────────────────────────────────────────────────── */
+async function renderSecretOps() {
+  const el = document.getElementById('c-secretops');
+  el.innerHTML = loading();
+  try {
+    const ops = await api('/secretops');
+
+    const byStatus = { active: [], completed: [], cancelled: [] };
+    for (const op of ops) { (byStatus[op.status] ?? byStatus.cancelled).push(op); }
+
+    const renderOpCard = (op) => {
+      const statusColor = { active: '#3ba55c', completed: '#7289da', cancelled: '#ed4245' }[op.status] ?? '#aaa';
+      const statusEmoji = { active: '🟢', completed: '✅', cancelled: '❌' }[op.status] ?? '⬜';
+      return `
+        <div class="card" style="border-left:3px solid ${statusColor}">
+          <div class="flex-between">
+            <div>
+              <div class="card-title" style="margin:0">${statusEmoji} #${op.id} — ${op.title}</div>
+              <div class="card-desc" style="margin:0;margin-top:4px">${op.description || 'No description.'}</div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-shrink:0">
+              ${op.reward ? `<span class="badge badge-blue">💎 ${op.reward} credits</span>` : ''}
+              ${op.status === 'active' ? `
+                <button class="btn btn-success btn-sm" onclick="completeOp(${op.id})">Complete</button>
+                <button class="btn btn-danger btn-sm" onclick="cancelOp(${op.id})">Cancel</button>
+              ` : ''}
+              <button class="btn btn-sm" onclick="deleteOp(${op.id})" style="opacity:.6">🗑</button>
+            </div>
+          </div>
+          ${op.assignedTo?.length ? `<div class="card-desc mt4">👥 Assigned: ${op.assignedTo.map(id => `<@${id}>`).join(', ')}</div>` : ''}
+        </div>`;
+    };
+
+    el.innerHTML = `
+      <div class="card">
+        <div class="card-title">Create New Op</div>
+        <div class="form-grid mt8">
+          <div class="field">
+            <label class="field-label">Mission Title</label>
+            <input type="text" id="op-title" placeholder="e.g. Recon: Enemy Base">
+          </div>
+          <div class="field">
+            <label class="field-label">Credit Reward</label>
+            <input type="number" id="op-reward" min="0" placeholder="0 = no reward" value="0">
+          </div>
+        </div>
+        <div class="field mt8">
+          <label class="field-label">Mission Description / Briefing</label>
+          <textarea id="op-desc" rows="3" placeholder="Describe the operation, objectives, and any special instructions…"></textarea>
+        </div>
+        <div class="save-row mt16">
+          <button class="btn btn-success" onclick="createOp()">🕵️ Launch Op</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🟢 Active Ops (${byStatus.active.length})</div>
+        ${byStatus.active.length
+          ? byStatus.active.map(renderOpCard).join('')
+          : '<p class="no-data">No active ops. Create one above.</p>'}
+      </div>
+
+      ${byStatus.completed.length ? `
+      <div class="card">
+        <div class="card-title">✅ Completed Ops (${byStatus.completed.length})</div>
+        ${byStatus.completed.slice(-5).map(renderOpCard).join('')}
+      </div>` : ''}
+
+      ${byStatus.cancelled.length ? `
+      <div class="card">
+        <div class="card-title" style="opacity:.7">❌ Cancelled Ops (${byStatus.cancelled.length})</div>
+        ${byStatus.cancelled.slice(-3).map(renderOpCard).join('')}
+      </div>` : ''}
+
+      <div class="card">
+        <div class="card-title">Commands Reference</div>
+        <div class="table-wrap mt8">
+          <table>
+            <thead><tr><th>Command</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td><code>!hexop &lt;title&gt; | &lt;desc&gt; reward:500</code></td><td>Create an op (staff)</td></tr>
+              <tr><td><code>!hexopassign &lt;id&gt; @user</code></td><td>Assign agent (staff)</td></tr>
+              <tr><td><code>!hexopcomplete &lt;id&gt;</code></td><td>Mark complete + award credits</td></tr>
+              <tr><td><code>!hexopcancel &lt;id&gt; [reason]</code></td><td>Cancel an op</td></tr>
+              <tr><td><code>!hexops</code></td><td>View mission board</td></tr>
+              <tr><td><code>!myops</code></td><td>See your assigned ops</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+  } catch (err) {
+    el.innerHTML = `<p class="no-data">Failed: ${err.message}</p>`;
+  }
+}
+
+window.createOp = async function() {
+  const title  = document.getElementById('op-title').value.trim();
+  const desc   = document.getElementById('op-desc').value.trim();
+  const reward = parseInt(document.getElementById('op-reward').value) || 0;
+  if (!title) return toast('Enter a mission title.', 'error');
+  try {
+    await api('/secretops', 'POST', { title, description: desc, reward });
+    toast(`Op "${title}" launched!`, 'success');
+    renderSecretOps();
+  } catch (err) { toast(err.message, 'error'); }
+};
+
+window.completeOp = async function(opId) {
+  if (!confirm(`Mark Op #${opId} as completed? Credits will be awarded.`)) return;
+  try {
+    await api(`/secretops/${opId}`, 'PATCH', { status: 'completed' });
+    toast('Op marked as completed.', 'success');
+    renderSecretOps();
+  } catch (err) { toast(err.message, 'error'); }
+};
+
+window.cancelOp = async function(opId) {
+  if (!confirm(`Cancel Op #${opId}?`)) return;
+  try {
+    await api(`/secretops/${opId}`, 'PATCH', { status: 'cancelled' });
+    toast('Op cancelled.', 'success');
+    renderSecretOps();
+  } catch (err) { toast(err.message, 'error'); }
+};
+
+window.deleteOp = async function(opId) {
+  if (!confirm(`Permanently delete Op #${opId}?`)) return;
+  try {
+    await api(`/secretops/${opId}`, 'DELETE');
+    toast('Op deleted.', 'success');
+    renderSecretOps();
+  } catch (err) { toast(err.message, 'error'); }
+};
+
+/* ── Economy (Hex Credits + Shop) ──────────────────────────────────────────── */
+async function renderEconomy() {
+  const el = document.getElementById('c-economy');
+  el.innerHTML = loading();
+  try {
+    const [credits, shop] = await Promise.all([
+      api('/hexcredits'),
+      api('/hexshop'),
+    ]);
+
+    const sorted = Object.entries(credits)
+      .map(([id, bal]) => ({ id, bal: bal ?? 0 }))
+      .sort((a, b) => b.bal - a.bal);
+
+    const medals = ['🥇', '🥈', '🥉'];
+    const creditRows = await Promise.all(sorted.slice(0, 20).map(async (e, i) => {
+      const u  = await fetchUser(e.id);
+      const av = u.avatar
+        ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png`
+        : `https://cdn.discordapp.com/embed/avatars/0.png`;
+      return `<tr>
+        <td>${medals[i] ?? `<span class="badge badge-gray">#${i + 1}</span>`}</td>
+        <td style="display:flex;align-items:center;gap:8px">
+          <img src="${av}" style="width:26px;height:26px;border-radius:50%">
+          ${u.username ?? e.id}
+        </td>
+        <td><strong>⬡ ${e.bal.toLocaleString()}</strong></td>
+        ${S.isAdmin ? `
+          <td style="display:flex;gap:4px">
+            <button class="btn btn-success btn-sm" onclick="adjustCredits('${e.id}','${u.username ?? e.id}')">Adjust</button>
+            <button class="btn btn-danger btn-sm" onclick="resetCredits('${e.id}')">Reset</button>
+          </td>` : '<td>—</td>'}
+      </tr>`;
+    }));
+
+    const shopRows = shop.map(item => `
+      <tr>
+        <td style="color:var(--accent);font-weight:700;white-space:nowrap">#${item.id}</td>
+        <td>${item.emoji ?? '🔹'} <strong>${item.name}</strong></td>
+        <td>⬡ ${item.price.toLocaleString()}</td>
+        <td style="max-width:200px;font-size:.82rem">${item.description}</td>
+        <td>${item.roleId ? `<code>@role:${item.roleId}</code>` : '—'}</td>
+        ${S.isAdmin ? `<td style="display:flex;gap:6px">
+          <button class="btn btn-secondary btn-sm" onclick='openShopEditModal(${JSON.stringify(item)})'>Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteShopItem(${item.id})">Delete</button>
+        </td>` : '<td>—</td>'}
+      </tr>`);
+
+    el.innerHTML = `
+      <div class="card">
+        <div class="card-title">💎 Hex Credits Leaderboard</div>
+        <div class="card-desc">
+          Members earn credits automatically: <strong>1 credit/message</strong> and <strong>1 credit/minute in voice</strong>.
+          Staff can also grant credits with <code>!hexgive</code> or award them through Secret Ops.
+        </div>
+        <div class="table-wrap mt8">
+          <table>
+            <thead><tr><th>#</th><th>User</th><th>Balance</th><th>Action</th></tr></thead>
+            <tbody>${creditRows.join('') || '<tr><td colspan="4" class="no-data">No credits data yet.</td></tr>'}</tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🛒 Hex Shop</div>
+        <div class="card-desc">Items members can buy with their Hex Credits using <code>!hexbuy &lt;id&gt;</code>.</div>
+        <div class="table-wrap mt8">
+          <table>
+            <thead><tr><th>#</th><th>Item</th><th>Price</th><th>Description</th><th>Role Grant</th><th>Action</th></tr></thead>
+            <tbody>${shopRows.join('') || '<tr><td colspan="6" class="no-data">No shop items yet.</td></tr>'}</tbody>
+          </table>
+        </div>
+
+        ${S.isAdmin ? `
+        <hr class="divider">
+        <div class="card-title">Add Shop Item</div>
+        <div class="form-grid mt8">
+          <div class="field">
+            <label class="field-label">Item Name</label>
+            <input type="text" id="sh-name" placeholder="e.g. VIP Access">
+          </div>
+          <div class="field">
+            <label class="field-label">Price (credits)</label>
+            <input type="number" id="sh-price" min="0" placeholder="500">
+          </div>
+          <div class="field">
+            <label class="field-label">Item ID (optional — leave blank to auto-assign)</label>
+            <input type="number" id="sh-id" min="1" placeholder="e.g. 1">
+          </div>
+          <div class="field">
+            <label class="field-label">Role to Grant (optional)</label>
+            <select id="sh-role"><option value="">None (no role)</option>${roleOpts()}</select>
+          </div>
+          <div class="field">
+            <label class="field-label">Duration (minutes, 0=permanent)</label>
+            <input type="number" id="sh-duration" min="0" placeholder="0">
+          </div>
+        </div>
+        <div class="field mt8">
+          <label class="field-label">Description</label>
+          <input type="text" id="sh-desc" placeholder="What does this item do?">
+        </div>
+        <div class="save-row mt16">
+          <button class="btn btn-success" onclick="addShopItem()">Add to Shop</button>
+        </div>` : ''}
+      </div>
+
+      <div class="card">
+        <div class="card-title">Commands Reference</div>
+        <div class="table-wrap mt8">
+          <table>
+            <thead><tr><th>Command</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td><code>!hexbal [@user]</code></td><td>Check your/someone's balance</td></tr>
+              <tr><td><code>!hextop</code></td><td>Credits leaderboard</td></tr>
+              <tr><td><code>!hexpay @user &lt;amount&gt;</code></td><td>Transfer credits to another member</td></tr>
+              <tr><td><code>!hexshop</code></td><td>Browse the shop</td></tr>
+              <tr><td><code>!hexbuy &lt;id&gt;</code></td><td>Purchase a shop item</td></tr>
+              <tr><td><code>!hexgive @user &lt;amount&gt;</code></td><td>Staff: give credits</td></tr>
+              <tr><td><code>!hextake @user &lt;amount&gt;</code></td><td>Staff: remove credits</td></tr>
+              <tr><td><code>!hexadditem name | desc | price [role:@role]</code></td><td>Staff: add shop item</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+  } catch (err) {
+    el.innerHTML = `<p class="no-data">Failed: ${err.message}</p>`;
+  }
+}
+
+window.adjustCredits = async function(uid, username) {
+  const amount = parseInt(prompt(`Adjust credits for ${username}.\nEnter a positive number to add, negative to subtract:`));
+  if (!Number.isFinite(amount) || amount === 0) return toast('Invalid amount.', 'error');
+  try {
+    await api(`/hexcredits/${uid}`, 'PATCH', { amount });
+    toast(`Credits ${amount > 0 ? 'added' : 'deducted'} for ${username}.`, 'success');
+    renderEconomy();
+  } catch (err) { toast(err.message, 'error'); }
+};
+
+window.resetCredits = async function(uid) {
+  if (!confirm('Reset this user\'s credits to 0?')) return;
+  try {
+    await api(`/hexcredits/${uid}`, 'DELETE');
+    toast('Credits reset.', 'success');
+    renderEconomy();
+  } catch (err) { toast(err.message, 'error'); }
+};
+
+window.addShopItem = async function() {
+  const name     = document.getElementById('sh-name').value.trim();
+  const price    = parseInt(document.getElementById('sh-price').value) || 0;
+  const desc     = document.getElementById('sh-desc').value.trim();
+  const idRaw    = parseInt(document.getElementById('sh-id').value);
+  const roleId   = document.getElementById('sh-role').value || null;
+  const duration = parseInt(document.getElementById('sh-duration').value) || null;
+  if (!name) return toast('Enter an item name.', 'error');
+  const payload = { name, description: desc, price, roleId, duration };
+  if (!isNaN(idRaw) && idRaw > 0) payload.id = idRaw;
+  try {
+    await api('/hexshop', 'POST', payload);
+    toast(`"${name}" added to shop!`, 'success');
+    renderEconomy();
+  } catch (err) { toast(err.message, 'error'); }
+};
+
+window.deleteShopItem = async function(itemId) {
+  if (!confirm(`Delete shop item #${itemId}?`)) return;
+  try {
+    await api(`/hexshop/${itemId}`, 'DELETE');
+    toast('Item removed from shop.', 'success');
+    renderEconomy();
+  } catch (err) { toast(err.message, 'error'); }
+};
+
+/* ── Shop Edit Modal ────────────────────────────────────────────────────────── */
+
+function ensureShopModal() {
+  if (document.getElementById('shop-edit-overlay')) return;
+  const overlay = document.createElement('div');
+  overlay.id = 'shop-edit-overlay';
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal">
+      <div class="modal-title">
+        <span>✏️ Edit Shop Item</span>
+        <button class="modal-close" onclick="closeShopEditModal()">✕</button>
+      </div>
+      <input type="hidden" id="edit-sh-id">
+      <div class="form-grid">
+        <div class="field">
+          <label class="field-label">Item Name</label>
+          <input type="text" id="edit-sh-name" placeholder="e.g. VIP Access">
+        </div>
+        <div class="field">
+          <label class="field-label">Price (credits)</label>
+          <input type="number" id="edit-sh-price" min="0" placeholder="500">
+        </div>
+        <div class="field">
+          <label class="field-label">Emoji</label>
+          <input type="text" id="edit-sh-emoji" placeholder="🔹">
+        </div>
+        <div class="field">
+          <label class="field-label">Duration (minutes, 0 = permanent)</label>
+          <input type="number" id="edit-sh-duration" min="0" placeholder="0">
+        </div>
+      </div>
+      <div class="field mt8">
+        <label class="field-label">Description</label>
+        <input type="text" id="edit-sh-desc" placeholder="What does this item do?">
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeShopEditModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveShopEdit()">Save Changes</button>
+      </div>
+    </div>`;
+  overlay.addEventListener('click', e => { if (e.target === overlay) closeShopEditModal(); });
+  document.body.appendChild(overlay);
+}
+
+window.openShopEditModal = function(item) {
+  ensureShopModal();
+  document.getElementById('edit-sh-id').value       = item.id;
+  document.getElementById('edit-sh-name').value     = item.name ?? '';
+  document.getElementById('edit-sh-price').value    = item.price ?? 0;
+  document.getElementById('edit-sh-emoji').value    = item.emoji ?? '';
+  document.getElementById('edit-sh-desc').value     = item.description ?? '';
+  document.getElementById('edit-sh-duration').value = item.duration ?? 0;
+  requestAnimationFrame(() => document.getElementById('shop-edit-overlay').classList.add('open'));
+};
+
+window.closeShopEditModal = function() {
+  const overlay = document.getElementById('shop-edit-overlay');
+  if (overlay) overlay.classList.remove('open');
+};
+
+window.saveShopEdit = async function() {
+  const id       = parseInt(document.getElementById('edit-sh-id').value);
+  const name     = document.getElementById('edit-sh-name').value.trim();
+  const price    = parseInt(document.getElementById('edit-sh-price').value) || 0;
+  const desc     = document.getElementById('edit-sh-desc').value.trim();
+  const emoji    = document.getElementById('edit-sh-emoji').value.trim() || null;
+  const duration = parseInt(document.getElementById('edit-sh-duration').value) || null;
+  if (!name) return toast('Item name cannot be empty.', 'error');
+  try {
+    await api(`/hexshop/${id}`, 'PATCH', { name, description: desc, price, emoji, duration });
+    toast(`Item #${id} updated!`, 'success');
+    closeShopEditModal();
+    renderEconomy();
   } catch (err) { toast(err.message, 'error'); }
 };
 
